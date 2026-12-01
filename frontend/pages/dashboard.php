@@ -18,7 +18,9 @@ $userName = $_SESSION['full_name'] ?? 'ЛЕХА ФИЛЮШИН';
     <title>Task Flow — Workspace</title>
     <link rel="stylesheet" href="../css/style.css">
 </head>
-<body class="app-body">
+<body class="app-body"
+      data-demo="<?php echo ($isDemo && !isset($_SESSION['user_id'])) ? '1' : '0'; ?>"
+      data-csrf="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
 
     <div class="app-layout">
         <aside class="sidebar">
@@ -160,12 +162,11 @@ $userName = $_SESSION['full_name'] ?? 'ЛЕХА ФИЛЮШИН';
                         </div>
 
                         <form class="todo-add-form" onsubmit="addTodoTask(event)">
-                            <input type="text" id="newTodoTitle" placeholder="Добавить задачу..." required>
+                            <input type="text" id="newTodoTitle" placeholder="Добавить задачу..." maxlength="200" required>
                             <select id="newTodoPriority">
                                 <option value="Low">Low</option>
                                 <option value="Medium" selected>Medium</option>
                                 <option value="High">High</option>
-                                <option value="Critical">Critical</option>
                             </select>
                             <button type="submit" class="btn-add">+</button>
                         </form>
@@ -279,12 +280,11 @@ $userName = $_SESSION['full_name'] ?? 'ЛЕХА ФИЛЮШИН';
                         </div>
 
                         <form class="calendar-add-form" onsubmit="addCalendarEvent(event)">
-                            <input type="text" id="calEventTitle" placeholder="Название задачи или цели..." required>
+                            <input type="text" id="calEventTitle" placeholder="Название задачи или цели..." maxlength="200" required>
                             <select id="calEventPriority">
                                 <option value="Low">Приоритет: Low</option>
                                 <option value="Medium" selected>Приоритет: Medium</option>
                                 <option value="High">Приоритет: High</option>
-                                <option value="Critical">Приоритет: Critical</option>
                             </select>
                             <button type="submit" class="btn-primary-glow full-width">Добавить на эту дату</button>
                         </form>
@@ -295,10 +295,6 @@ $userName = $_SESSION['full_name'] ?? 'ЛЕХА ФИЛЮШИН';
                         </div>
                     </div>
                                             <div class="upcoming-box">
-                            <span class="stat-label">Все ближайшие задачи:</span>
-                            <ul class="todo-list compact" id="upcomingTasksList"></ul>
-                        </div>
-                        <div class="upcoming-box">
                             <span class="stat-label">Все ближайшие задачи:</span>
                             <ul class="todo-list compact" id="upcomingTasksList"></ul>
                         </div>
