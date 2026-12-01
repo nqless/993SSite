@@ -73,8 +73,17 @@ if (isset($_SESSION['user_id'])) {
                 <input type="hidden" name="action" value="register">
 
                 <div class="form-group">
-                    <label for="reg-name">create new user name</label>
-                    <input type="text" id="reg-name" name="full_name" placeholder="Иван Иванов" required>
+                    <label for="reg-name">create new Login</label>
+                    <input type="text"
+                            id="reg-name"
+                            name="full_name"
+                            placeholder="Username123"
+                            pattern="[A-Za-z0-9_-]{3,30}"
+                            minlength="3"
+                            maxlength="30"
+                            title="Только английские буквы, цифры, _ и -. От 3 до 30 символов."
+                            autocomplete="username"
+                            required>
                 </div>
 
                 <div class="form-group">

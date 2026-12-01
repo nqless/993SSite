@@ -80,12 +80,11 @@ try {
     }
 
     if ($action === 'register') {
-        $fullName = trim($_POST['full_name'] ?? '');
-        $email = mb_strtolower(trim($_POST['email'] ?? ''));
-        $password = $_POST['password'] ?? '';
-
-        if ($fullName === '' || mb_strlen($fullName) > 120) {
-            auth_back('modalSignUp', 'Введите имя (не более 120 символов).');
+            $fullName = $_POST['full_name'] ?? '';
+            $email = mb_strtolower(trim($_POST['email'] ?? ''));
+            $password = $_POST['password'] ?? '';
+        if (!preg_match('/\A[A-Za-z0-9_-]{3,30}\z/', $fullName)) {
+             auth_back('modalSignUp','Логин должен содержать от 3 до 30 символов: только английские буквы, цифры, _ и - без пробелов.');
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
             auth_back('modalSignUp', 'Введите корректный e-mail.');
