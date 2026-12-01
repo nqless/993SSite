@@ -25,7 +25,7 @@ function switchTab(tabId, btn) {
     renderAllCharts();
 }
 
-let tasksData = [
+const DEMO_TASKS = [
     { id: 1, title: 'Сверстать главную страницу', priority: 'High', status: 'In Progress', date: '2026-11-20', done: false },
     { id: 2, title: 'Создать базу данных taskflow', priority: 'Critical', status: 'Done', date: '2026-11-05', done: true },
     { id: 3, title: 'Исправить форму входа', priority: 'Medium', status: 'To Do', date: '2026-11-25', done: false },
@@ -33,6 +33,78 @@ let tasksData = [
     { id: 5, title: 'Составить медиаплан', priority: 'Low', status: 'To Do', date: '2026-12-01', done: false },
     { id: 6, title: 'Настроить адаптив для мобильных', priority: 'High', status: 'In Progress', date: '2026-11-20', done: false }
 ];
+
+// ---------------------------------------------------------
+// РАБОТА С СЕРВЕРОМ (backend/tasks/tasks.php)
+// В обычном режиме задачи читаются из базы данных и сохраняются в неё.
+// В демо-режиме (dashboard.php?demo=1, без входа) всё остаётся в браузере.
+// ---------------------------------------------------------
+const API_URL = '../../backend/tasks/tasks.php';
+const IS_DEMO = document.body.dataset.demo === '1';
+let tasksData = [];
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Сегодняшняя дата по местному времени в формате ГГГГ-ММ-ДД
+function localDateStr(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function apiRequest(action, payload) {
+    const options = { credentials: 'same-origin', headers: {} };
+    if (payload !== undefined) {
+        options.method = 'POST';
+        options.headers['Content-Type'] = 'application/json';
+        options.headers['X-CSRF-Token'] = document.body.dataset.csrf || '';
+        options.body = JSON.stringify(payload);
+    }
+    const response = await fetch(`${API_URL}?action=${action}`, options);
+    if (response.status === 401) {
+        window.location.href = '../../index.php';
+        throw new Error('Нужно войти заново');
+    }
+    let data = {};
+    try { data = await response.json(); } catch (e) { /* пустой ответ */ }
+    if (!response.ok) throw new Error(data.error || 'Ошибка сервера');
+    return data;
+}
+
+function showTaskError(err) {
+    alert('Не удалось выполнить действие: ' + err.message);
+}
+
+// Перерисовать всё, что зависит от списка задач
+function refreshTaskViews() {
+    renderTodoList();
+    renderCalendar();
+    renderUpcomingTasks();
+    renderAllCharts();
+}
+
+// Создать задачу: в базе (обычный режим) или только в браузере (демо)
+async function createTask(title, priority, date) {
+    try {
+        if (IS_DEMO) {
+            tasksData.unshift({ id: Date.now(), title, priority, status: 'To Do', date, done: false });
+        } else {
+            const data = await apiRequest('create', { title, priority, date });
+            tasksData.unshift(data.task);
+        }
+        refreshTaskViews();
+        return true;
+    } catch (err) {
+        showTaskError(err);
+        return false;
+    }
+}
+
 
 let currentTodoFilter = 'all';
 
@@ -66,7 +138,7 @@ function renderTodoList() {
         li.innerHTML = `
             <div class="todo-left">
                 <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask(${task.id})">
-                <span class="todo-text ${task.done ? 'done' : ''}">${task.title}</span>
+                <span class="todo-text ${task.done ? 'done' : ''}">${escapeHtml(task.title)}</span>
             </div>
             <div class="todo-right">
                 <span class="todo-tag ${task.priority}">${task.priority}</span>
@@ -79,45 +151,42 @@ function renderTodoList() {
     updateDashboardStats();
 }
 
-function toggleTask(id) {
+async function toggleTask(id) {
     const task = tasksData.find(t => t.id === id);
-    if (task) {
-        task.done = !task.done;
-        task.status = task.done ? 'Done' : 'In Progress';
-        renderTodoList();
-        renderDayTasks();
-        renderAllCharts();
+    if (!task) return;
+    try {
+        if (IS_DEMO) {
+            task.done = !task.done;
+            task.status = task.done ? 'Done' : 'In Progress';
+        } else {
+            const data = await apiRequest('toggle', { id });
+            Object.assign(task, data.task);
+        }
+    } catch (err) {
+        showTaskError(err);
     }
+    refreshTaskViews();
 }
 
-function deleteTask(id) {
-    tasksData = tasksData.filter(t => t.id !== id);
-    renderTodoList();
-    renderCalendar();
-    renderAllCharts();
+async function deleteTask(id) {
+    try {
+        if (!IS_DEMO) await apiRequest('delete', { id });
+        tasksData = tasksData.filter(t => t.id !== id);
+    } catch (err) {
+        showTaskError(err);
+    }
+    refreshTaskViews();
 }
 
-function addTodoTask(event) {
+async function addTodoTask(event) {
     event.preventDefault();
     const titleInput = document.getElementById('newTodoTitle');
     const prioritySelect = document.getElementById('newTodoPriority');
     const title = titleInput.value.trim();
     if (!title) return;
 
-    const todayStr = new Date().toISOString().split('T').at(0);
-    tasksData.unshift({
-        id: Date.now(),
-        title: title,
-        priority: prioritySelect.value,
-        status: 'To Do',
-        date: todayStr,
-        done: false
-    });
-
-    titleInput.value = '';
-    renderTodoList();
-    renderCalendar();
-    renderAllCharts();
+    const ok = await createTask(title, prioritySelect.value, localDateStr());
+    if (ok) titleInput.value = '';
 }
 
 function updateDashboardStats() {
@@ -139,8 +208,8 @@ function updateDashboardStats() {
     if (sideBar) sideBar.style.width = `${progress}%`;
     if (dashBar) dashBar.style.width = `${progress}%`;
 }
-let currentCalDate = new Date(2026, 10, 1);
-let selectedDateStr = '2026-11-20';
+let currentCalDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let selectedDateStr = localDateStr();
 
 const monthNames = new Array(
     'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
@@ -169,7 +238,7 @@ function renderCalendar() {
     for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const hasTasks = tasksData.some(t => t.date === dateStr);
-        const isToday = dateStr === '2026-11-20';
+        const isToday = dateStr === localDateStr();
 
         const cell = document.createElement('div');
         cell.className = `cal-day ${dateStr === selectedDateStr ? 'selected' : ''} ${isToday ? 'today' : ''}`;
@@ -187,8 +256,9 @@ function changeMonth(step) {
 }
 
 function goToToday() {
-    currentCalDate = new Date(2026, 10, 1);
-    selectedDateStr = '2026-11-20';
+    const now = new Date();
+    currentCalDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    selectedDateStr = localDateStr(now);
     renderCalendar();
 }
 
@@ -217,7 +287,7 @@ function renderDayTasks() {
         li.innerHTML = `
             <div class="todo-left">
                 <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleTask(${task.id})">
-                <span class="todo-text ${task.done ? 'done' : ''}">${task.title}</span>
+                <span class="todo-text ${task.done ? 'done' : ''}">${escapeHtml(task.title)}</span>
             </div>
             <div class="todo-right">
                 <span class="todo-tag ${task.priority}">${task.priority}</span>
@@ -228,26 +298,15 @@ function renderDayTasks() {
     });
 }
 
-function addCalendarEvent(event) {
+async function addCalendarEvent(event) {
     event.preventDefault();
     const input = document.getElementById('calEventTitle');
     const prioSelect = document.getElementById('calEventPriority');
     const title = input.value.trim();
     if (!title) return;
 
-    tasksData.push({
-        id: Date.now(),
-        title: title,
-        priority: prioSelect ? prioSelect.value : 'Medium',
-        status: 'To Do',
-        date: selectedDateStr,
-        done: false
-    });
-
-    input.value = '';
-    renderTodoList();
-    renderCalendar();
-    renderAllCharts();
+    const ok = await createTask(title, prioSelect ? prioSelect.value : 'Medium', selectedDateStr);
+    if (ok) input.value = '';
 }
 
 let focusSecondsLeft = 25 * 60;
@@ -453,10 +512,21 @@ function renderTrendSvg() {
     `;
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    renderTodoList();
-    renderCalendar();
-    renderAllCharts();
+document.addEventListener('DOMContentLoaded', async () => {
+    if (!document.getElementById('todoListContainer')) return; // это не страница дашборда
+    if (IS_DEMO) {
+        tasksData = DEMO_TASKS.map(t => ({ ...t }));
+    } else {
+        try {
+            const data = await apiRequest('list');
+            tasksData = data.tasks;
+        } catch (err) {
+            const list = document.getElementById('todoListContainer');
+            if (list) list.innerHTML = '<li class="stat-label">Не удалось загрузить задачи: ' + escapeHtml(err.message) + '</li>';
+            return;
+        }
+    }
+    refreshTaskViews();
 });
 // =========================================
 // БЫСТРЫЕ ЗАМЕТКИ И СПИСОК ДЕДЛАЙНОВ
@@ -493,7 +563,7 @@ function renderUpcomingTasks() {
         const li = document.createElement('li');
         li.className = 'todo-item';
         li.innerHTML = `
-            <span class="todo-text">${task.title}</span>
+            <span class="todo-text">${escapeHtml(task.title)}</span>
             <span class="todo-tag ${task.priority}">${task.date}</span>
         `;
         box.appendChild(li);
