@@ -11,7 +11,7 @@ function start_session(): void
         'path'     => '/',
         'httponly' => true,        // JS не видит куку сессии
         'samesite' => 'Lax',
-        'secure'   => !empty($_SERVER['HTTPS']),
+        'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
     ]);
     session_start();
 }

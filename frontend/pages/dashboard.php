@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/../../backend/auth/session.php';
+start_session();
 
 $isDemo = isset($_GET['demo']) && $_GET['demo'] == '1';
 if (!isset($_SESSION['user_id']) && !$isDemo) {
@@ -69,7 +70,7 @@ $userName = $_SESSION['full_name'] ?? 'ЛЕХА ФИЛЮШИН';
                         <span class="user-role"><?php echo $isDemo ? 'Demo Workspace' : 'Team Member'; ?></span>
                     </div>
                 </div>
-                <a href="../../index.php" class="btn-logout">Выйти из аккаунта</a>
+                <a href="../../backend/auth/authentication.php?action=logout" class="btn-logout">Выйти из аккаунта</a>
             </div>
         </aside>
 
