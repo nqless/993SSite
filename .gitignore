@@ -1,0 +1,15 @@
+# Local secrets and environment
+/backend/config.php
+.env
+.env.*
+!.env.example
+
+# Local IDE / OS files
+.osp/
+.DS_Store
+Thumbs.db
+
+# Dependencies and runtime artifacts
+/vendor/
+/node_modules/
+/*.log
