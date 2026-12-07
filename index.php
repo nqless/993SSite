@@ -1,6 +1,7 @@
 <?php
-session_start();
-// Если пользователь уже вошел в систему (друзья запишут user_id в сессию), сразу пускаем в кабинет
+require_once __DIR__ . '/backend/auth/session.php';
+start_session();
+// Если пользователь уже вошёл, открываем личный кабинет
 if (isset($_SESSION['user_id'])) {
     header('Location: frontend/pages/dashboard.php');
     exit;
@@ -17,6 +18,7 @@ if (isset($_SESSION['user_id'])) {
 <body class="landing-body">
 
     <!-- Верхняя панель с кнопками Sign In / Sign Up -->
+    <?php $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']); ?>
     <header class="landing-header">
         <div class="auth-buttons">
             <button type="button" class="btn-link" onclick="openModal('modalSignIn')">sign in</button>
@@ -71,8 +73,17 @@ if (isset($_SESSION['user_id'])) {
                 <input type="hidden" name="action" value="register">
 
                 <div class="form-group">
-                    <label for="reg-name">create new user name</label>
-                    <input type="text" id="reg-name" name="full_name" placeholder="Иван Иванов" required>
+                    <label for="reg-name">create new Login</label>
+                    <input type="text"
+                            id="reg-name"
+                            name="full_name"
+                            placeholder="Username123"
+                            pattern="[A-Za-z0-9_-]{3,30}"
+                            minlength="3"
+                            maxlength="30"
+                            title="Только английские буквы, цифры, _ и -. От 3 до 30 символов."
+                            autocomplete="username"
+                            required>
                 </div>
 
                 <div class="form-group">
@@ -90,6 +101,10 @@ if (isset($_SESSION['user_id'])) {
         </div>
     </div>
 
+    <?php if ($flash): ?>
+    <div class="auth-flash" role="alert"><?php echo htmlspecialchars($flash['error'], ENT_QUOTES, 'UTF-8'); ?></div>
+    <script>document.addEventListener('DOMContentLoaded', function () { openModal(<?php echo json_encode($flash['modal']); ?>); });</script>
+    <?php endif; ?>
     <script src="frontend/js/app.js"></script>
 </body>
 </html>

@@ -1,43 +1,38 @@
 <?php
-// Регистрация, вход и выход.
-//   POST action=login     login, password
-//   POST action=register  username, email, password, full_name
-//   GET  action=logout
+// Обработчик регистрации, входа и выхода.
 require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/session.php';
 
 start_session();
 
-const HOME      = '../../index.php';
+const HOME = '../../index.php';
 const DASHBOARD = '../../frontend/pages/dashboard.php';
-const MAX_FAILS = 5;     // попыток входа
-const LOCK_SECS = 300;   // блокировка на 5 минут
+const MAX_FAILS = 5;
+const LOCK_SECS = 300;
 
-function back(string $modal, string $error): void
+function auth_back(string $modal, string $error): void
 {
     $_SESSION['flash'] = ['modal' => $modal, 'error' => $error];
     header('Location: ' . HOME);
     exit;
 }
 
-function login_user(array $u): void
+function auth_login(array $user): void
 {
-    session_regenerate_id(true);   // защита от подмены сессии
-    $_SESSION['user_id']   = (int) $u['id'];
-    $_SESSION['username']  = $u['username'];
-    $_SESSION['full_name'] = $u['full_name'] ?: $u['username'];
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (int) $user['id'];
+    $_SESSION['full_name'] = $user['full_name'] ?: $user['email'];
     header('Location: ' . DASHBOARD);
     exit;
 }
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-// ---------- ВЫХОД ----------
 if ($action === 'logout') {
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
-        $p = session_get_cookie_params();
-        setcookie(session_name(), '', time() - 3600, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
     }
     session_destroy();
     header('Location: ' . HOME);
@@ -49,82 +44,71 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// ---------- ВХОД: только логин + пароль ----------
-if ($action === 'login') {
-    $login    = trim($_POST['login'] ?? '');
-    $password = $_POST['password'] ?? '';
+try {
+    if ($action === 'login') {
+        $email = mb_strtolower(trim($_POST['email'] ?? ''));
+        $password = $_POST['password'] ?? '';
 
-    if (($_SESSION['lock_until'] ?? 0) > time()) {
-        back('modalSignIn', 'Слишком много попыток. Подождите несколько минут.');
-    }
-    if ($login === '' || $password === '') {
-        back('modalSignIn', 'Введите логин и пароль.');
-    }
-
-    $stmt = db()->prepare('SELECT id, username, full_name, password_hash FROM users WHERE username = ?');
-    $stmt->execute([$login]);
-    $user = $stmt->fetch();
-
-    // Если логина нет — всё равно тратим столько же времени, чтобы ответ не выдавал «такого логина нет»
-    $hash = $user['password_hash'] ?? password_hash('dummy', PASSWORD_DEFAULT);
-
-    if (!$user || !password_verify($password, $hash)) {
-        $_SESSION['fails'] = ($_SESSION['fails'] ?? 0) + 1;
-        if ($_SESSION['fails'] >= MAX_FAILS) {
-            $_SESSION['lock_until'] = time() + LOCK_SECS;
-            $_SESSION['fails'] = 0;
+        if (($_SESSION['lock_until'] ?? 0) > time()) {
+            auth_back('modalSignIn', 'Слишком много попыток. Подождите несколько минут.');
         }
-        back('modalSignIn', 'Неверный логин или пароль.');
-    }
-
-    // пароль верный: обновляем хэш до актуального алгоритма и время входа
-    if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
-        db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
-            ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
-    }
-    db()->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$user['id']]);
-
-    unset($_SESSION['fails'], $_SESSION['lock_until']);
-    login_user($user);
-}
-
-// ---------- РЕГИСТРАЦИЯ ----------
-if ($action === 'register') {
-    $username = trim($_POST['username'] ?? '');
-    $email    = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $fullName = trim($_POST['full_name'] ?? '');
-
-    if (!preg_match('/^[A-Za-z0-9_]{3,50}$/', $username)) {
-        back('modalSignUp', 'Логин: 3–50 символов, только латиница, цифры и _.');
-    }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
-        back('modalSignUp', 'Некорректный e-mail.');
-    }
-    if (strlen($password) < 8) {
-        back('modalSignUp', 'Пароль должен быть не короче 8 символов.');
-    }
-    if (mb_strlen($fullName) > 120) {
-        back('modalSignUp', 'Имя слишком длинное.');
-    }
-
-    try {
-        $stmt = db()->prepare(
-            'INSERT INTO users (username, email, password_hash, full_name) VALUES (?, ?, ?, ?)'
-        );
-        $stmt->execute([$username, $email, password_hash($password, PASSWORD_DEFAULT), $fullName ?: null]);
-    } catch (PDOException $e) {
-        if ($e->getCode() === '23000') {   // нарушение UNIQUE
-            back('modalSignUp', 'Такой логин или e-mail уже занят.');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+            auth_back('modalSignIn', 'Введите корректный e-mail и пароль.');
         }
-        throw $e;
+
+        $stmt = db()->prepare('SELECT id, email, full_name, password_hash FROM users WHERE email = ? LIMIT 1');
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+        $hash = $user['password_hash'] ?? password_hash('dummy-password', PASSWORD_DEFAULT);
+
+        if (!$user || !password_verify($password, $hash)) {
+            $_SESSION['fails'] = ($_SESSION['fails'] ?? 0) + 1;
+            if ($_SESSION['fails'] >= MAX_FAILS) {
+                $_SESSION['lock_until'] = time() + LOCK_SECS;
+                $_SESSION['fails'] = 0;
+            }
+            auth_back('modalSignIn', 'Неверный e-mail или пароль.');
+        }
+
+        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+            db()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+                ->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+        }
+        db()->prepare('UPDATE users SET last_login_at = NOW() WHERE id = ?')->execute([$user['id']]);
+        unset($_SESSION['fails'], $_SESSION['lock_until']);
+        auth_login($user);
     }
 
-    login_user([
-        'id'        => db()->lastInsertId(),
-        'username'  => $username,
-        'full_name' => $fullName,
-    ]);
+    if ($action === 'register') {
+            $fullName = $_POST['full_name'] ?? '';
+            $email = mb_strtolower(trim($_POST['email'] ?? ''));
+            $password = $_POST['password'] ?? '';
+        if (!preg_match('/\A[A-Za-z0-9_-]{3,30}\z/', $fullName)) {
+             auth_back('modalSignUp','Логин должен содержать от 3 до 30 символов: только английские буквы, цифры, _ и - без пробелов.');
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+            auth_back('modalSignUp', 'Введите корректный e-mail.');
+        }
+        if (strlen($password) < 8) {
+            auth_back('modalSignUp', 'Пароль должен содержать минимум 8 символов.');
+        }
+
+        $stmt = db()->prepare('INSERT INTO users (email, full_name, password_hash) VALUES (?, ?, ?)');
+        try {
+            $stmt->execute([$email, $fullName, password_hash($password, PASSWORD_DEFAULT)]);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                auth_back('modalSignUp', 'Аккаунт с таким e-mail уже существует.');
+            }
+            throw $e;
+        }
+
+        auth_login(['id' => db()->lastInsertId(), 'email' => $email, 'full_name' => $fullName]);
+    }
+} catch (PDOException $e) {
+    error_log('TaskFlow authentication error: ' . $e->getMessage());
+    auth_back($action === 'register' ? 'modalSignUp' : 'modalSignIn', 'Не удалось подключиться к базе данных. Проверьте настройки подключения.');
 }
 
 header('Location: ' . HOME);
+exit;

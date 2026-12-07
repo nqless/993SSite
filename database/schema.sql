@@ -1,63 +1,29 @@
-<?php
-session_start();
+-- Task Flow database schema (MySQL 8.0+)
+-- Создайте базу taskflow в phpMyAdmin, выберите её и выполните этот файл.
 
-// Подключаем настройки базы данных, которые уже создали твои друзья
-require_once __DIR__ . '/../database.php';
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    email VARCHAR(190) NOT NULL,
+    full_name VARCHAR(120) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at DATETIME NULL DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-$action = $_POST['action'] ?? '';
-$email = trim($_POST['email'] ?? '');
-$password = $_POST['password'] ?? '';
-$fullName = trim($_POST['full_name'] ?? '');
+CREATE TABLE IF NOT EXISTS tasks (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    priority ENUM('low', 'medium', 'high') NOT NULL DEFAULT 'medium',
+    status ENUM('todo', 'in_progress', 'done') NOT NULL DEFAULT 'todo',
+    due_date DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at DATETIME NULL DEFAULT NULL,
+    PRIMARY KEY (id),
+    KEY idx_tasks_user_date (user_id, due_date),
+    CONSTRAINT fk_tasks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-if (empty($email) || empty($password)) {
-    die('Ошибка: заполните email и пароль. <a href="../../index.php">Вернуться</a>');
-}
-
-try {
-    // 1. ЕСЛИ ПОЛЬЗОВАТЕЛЬ НАЖАЛ "SIGN UP" (РЕГИСТРАЦИЯ)
-    if ($action === 'register') {
-        if (empty($fullName)) {
-            die('Ошибка: введите имя пользователя. <a href="../../index.php">Вернуться</a>');
-        }
-
-        // Проверяем, не занят ли email
-        $checkStmt = $pdo->prepare('SELECT id FROM users WHERE email = ?');
-        $checkStmt->execute([$email]);
-        if ($checkStmt->fetch()) {
-            die('Этот email уже зарегистрирован! <a href="../../index.php">Войти</a>');
-        }
-
-        // Шифруем пароль и записываем нового пользователя в таблицу users
-        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-        $insertStmt = $pdo->prepare('INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)');
-        $insertStmt->execute([$fullName, $email, $passwordHash]);
-
-        // Сразу авторизуем и пускаем в кабинет
-        $_SESSION['user_id'] = $pdo->lastInsertId();
-        $_SESSION['full_name'] = $fullName;
-
-        header('Location: ../../frontend/pages/dashboard.php');
-        exit;
-    }
-
-    // 2. ЕСЛИ ПОЛЬЗОВАТЕЛЬ НАЖАЛ "SIGN IN" (ВХОД)
-    if ($action === 'login') {
-        $stmt = $pdo->prepare('SELECT id, full_name, password_hash FROM users WHERE email = ?');
-        $stmt->execute([$email]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        // Проверяем существование пользователя и сверяем пароль
-        if ($user && password_verify($password, $user['password_hash'])) {
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['full_name'] = $user['full_name'];
-
-            header('Location: ../../frontend/pages/dashboard.php');
-            exit;
-        } else {
-            die('Неверный email или пароль! <a href="../../index.php">Попробовать снова</a>');
-        }
-    }
-
-} catch (PDOException $e) {
-    die('Ошибка базы данных: ' . $e->getMessage());
-}
+-- ALTER TABLE `users` ADD COLUMN `last_login_at` DATETIME NULL DEFAULT NULL; -Вставь в PHPMYADMIN --

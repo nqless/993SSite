@@ -1,6 +1,5 @@
 <?php
-// Шаблон настроек. Скопируйте в config.php и впишите свои данные.
-// config.php в git не попадает (см. .gitignore).
+// Локальные настройки MySQL. При необходимости измените host, имя БД и пароль.
 return [
     'db_host' => 'MySQL-8.0',
     'db_name' => 'taskflow',
