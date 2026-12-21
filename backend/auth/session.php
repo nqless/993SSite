@@ -1,5 +1,4 @@
 <?php
-// Общие функции авторизации. Подключается в каждом защищённом файле.
 
 function start_session(): void
 {
@@ -7,9 +6,9 @@ function start_session(): void
         return;
     }
     session_set_cookie_params([
-        'lifetime' => 0,           // кука живёт до закрытия браузера
+        'lifetime' => 0,          
         'path'     => '/',
-        'httponly' => true,        // JS не видит куку сессии
+        'httponly' => true,        
         'samesite' => 'Lax',
         'secure'   => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
     ]);
@@ -22,18 +21,15 @@ function is_logged_in(): bool
     return !empty($_SESSION['user_id']);
 }
 
-// Для страниц: не вошёл — отправляем на главную. $loginUrl — путь до index.php
 function require_login_page(string $loginUrl): void
 {
     if (!is_logged_in()) {
         header('Location: ' . $loginUrl);
         exit;
     }
-    // чтобы после «Выйти» кнопка «Назад» не показывала кабинет из кэша
     header('Cache-Control: no-store, no-cache, must-revalidate');
 }
 
-// Для JSON-API: не вошёл — 401
 function require_login_api(): int
 {
     if (!is_logged_in()) {

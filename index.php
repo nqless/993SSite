@@ -26,7 +26,7 @@ if (isset($_SESSION['user_id'])) {
         </div>
     </header>
 
-    <!-- Центральный экран с карточкой Task Flow из твоего макета Figma -->
+    <!--eый экран с карточкой Task Flow из твоего макета Figma -->
     <main class="landing-main">
         <div class="hero-card" onclick="openModal('modalSignIn')">
             <h1 class="hero-title">Task Flow</h1>

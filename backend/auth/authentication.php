@@ -1,5 +1,4 @@
 <?php
-// Обработчик регистрации, входа и выхода.
 require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/session.php';
 

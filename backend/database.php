@@ -1,5 +1,4 @@
 <?php
-// Подключение к БД через PDO. Использование: $pdo = db();
 function db(): PDO
 {
     static $pdo = null;

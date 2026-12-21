@@ -1,10 +1,4 @@
 <?php
-// JSON-API задач. Каждый пользователь видит и меняет только СВОИ задачи.
-//   GET  ?action=list
-//   POST ?action=create   {title, priority, date}
-//   POST ?action=toggle   {id}
-//   POST ?action=delete   {id}
-// POST-запросы требуют заголовок X-CSRF-Token.
 require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/../auth/session.php';
 
@@ -79,7 +73,6 @@ try {
 
     if ($method === 'POST' && $action === 'toggle') {
         $id = (int) ($in['id'] ?? 0);
-        // done -> in_progress, иначе -> done (completed_at ставит триггер в БД)
         $pdo->prepare("UPDATE tasks SET status = IF(status = 'done', 'in_progress', 'done') WHERE id = ? AND user_id = ?")
             ->execute([$id, $userId]);
         $task = fetch_task($pdo, $id, $userId);
