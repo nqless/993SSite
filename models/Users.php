@@ -1,9 +1,5 @@
 <?php
 
-/**
- * User model - ORM layer for users table
- * Uses the existing PDO connection from backend/database.php
- */
 
 final class User
 {
