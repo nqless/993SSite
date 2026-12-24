@@ -1,8 +1,11 @@
 <?php
 
 require_once __DIR__ . '/../../models/UserRepository.php';
+require_once __DIR__ . '/../auth/session.php';
 
-// Общий helper e() для безопасного вывода (пункт 5 задания)
+// Общий helper e() для безопасного вывода (пункт 5 задания).
+// Определяется в session.php, здесь оставлена защита для случая,
+// когда контроллер подключают в обход стартового файла.
 if (!function_exists('e')) {
     function e(?string $value): string
     {

@@ -53,6 +53,11 @@ function check_csrf(?string $token): bool
     return !empty($_SESSION['csrf']) && is_string($token) && hash_equals($_SESSION['csrf'], $token);
 }
 
+function e(?string $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
 function json_out(array $data, int $code = 200): void
 {
     http_response_code($code);
